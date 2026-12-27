@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Idiaow — International Chat</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #070b14; color: #e2e8f0; height: 100dvh; display: flex; flex-direction: column; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #0d1526; border-bottom: 1px solid #1e293b; gap: 6px; }
+    .brand { font-weight: 800; letter-spacing: 0.4px; color: #38bdf8; font-size: 16px; }
+    .brand span { color: #e879f9; }
+    .pill { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: #132540; color: #7dd3fc; margin-left: 6px; }
+    select, button { background: #162036; color: #f8fafc; border: 1px solid #334155; border-radius: 9px; padding: 6px 9px; font-size: 12px; }
+    button:active { transform: scale(0.97); }
+    .matchbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; background: #09101e; border-bottom: 1px solid #1e293b; font-size: 12px; }
+    .match-actions { display: flex; gap: 6px; }
+    .b-match { background: #0284c7; border: none; font-weight: 700; }
+    .b-skip { background: #334155; border: none; }
+    .b-cfg { background: #701a75; border: none; }
+    .layout { flex: 1; display: flex; min-height: 0; }
+    aside { width: 124px; background: #0a101d; border-right: 1px solid #1e293b; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .peer { padding: 8px; border-radius: 10px; background: #111a2e; cursor: pointer; font-size: 12px; border: 1px solid transparent; }
+    .peer.active { border-color: #38bdf8; background: #132540; }
+    .peer small { display: block; color: #94a3b8; font-size: 10px; margin-top: 2px; }
+    main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .roombar { display: flex; gap: 6px; padding: 8px 10px; background: #0b1220; border-bottom: 1px solid #1e293b; overflow-x: auto; }
+    .room { padding: 5px 10px; border-radius: 999px; font-size: 11px; background: #152036; white-space: nowrap; cursor: pointer; }
+    .room.active { background: #0284c7; color: #fff; font-weight: 700; }
+    .msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .msg { max-width: 80%; padding: 9px 12px; border-radius: 14px; font-size: 13px; line-height: 1.35; }
+    .msg.them { align-self: flex-start; background: #141f35; border-bottom-left-radius: 4px; }
+    .msg.me { align-self: flex-end; background: #0369a1; border-bottom-right-radius: 4px; }
+    .msg.sys { align-self: center; background: #111827; color: #94a3b8; font-size: 11px; border: 1px dashed #334155; }
+    .msg .meta { font-size: 10px; opacity: 0.75; margin-bottom: 3px; }
+    form { display: flex; gap: 8px; padding: 10px; background: #0d1526; border-top: 1px solid #1e293b; }
+    input { flex: 1; background: #131d31; color: #f8fafc; border: 1px solid #334155; border-radius: 11px; padding: 10px 12px; font-size: 14px; outline: none; }
+    .send { background: #0284c7; border: none; font-weight: 700; padding: 0 16px; }
+    dialog { background: #0d1526; color: #e2e8f0; border: 1px solid #334155; border-radius: 14px; width: min(92vw, 420px); padding: 16px; }
+    dialog label { display: block; font-size: 12px; color: #94a3b8; margin-top: 10px; }
+    dialog input { width: 100%; margin-top: 4px; }
+    .dlg-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">idia<span>ow</span><span class="pill" id="netBadge">LOCAL</span></div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <select id="myLang" title="My language">
+        <option value="EN">EN</option>
+        <option value="ML">ML</option>
+        <option value="RU">RU</option>
+        <option value="UK">UK</option>
+        <option value="DE">DE</option>
+      </select>
+      <button class="b-cfg" id="cfgBtn" type="button">Cloud</button>
+      <button id="clearBtn" type="button">Clear</button>
+    </div>
+  </header>
+  <div class="matchbar">
+    <div id="matchStatus">Match: <b>Mila (RU)</b></div>
+    <div class="match-actions">
+      <button class="b-match" id="matchBtn" type="button">Random Match</button>
+      <button class="b-skip" id="skipBtn" type="button">Skip</button>
+    </div>
+  </div>
+  <div class="layout">
+    <aside id="peers"></aside>
+    <main>
+      <div class="roombar" id="rooms"></div>
+      <div class="msgs" id="msgs"></div>
+      <form id="form">
+        <input id="input" placeholder="Write a message..." autocomplete="off" />
+        <button class="send" type="submit">Send</button>
+      </form>
+    </main>
+  </div>
+
+  <dialog id="cfgDlg">
+    <h3 style="margin:0 0 6px;">Supabase Realtime Setup</h3>
+    <div style="font-size:12px;color:#94a3b8;">Leave blank to stay in Local Demo mode. Requires a <code>messages</code> table (<code>room text, sender text, text text, created_at timestamptz default now()</code>).</div>
+    <label>Supabase Project URL</label>
+    <input id="sbUrl" placeholder="https://xxxx.supabase.co" />
+    <label>Supabase Anon Key</label>
+    <input id="sbKey" placeholder="eyJhbGciOi..." />
+    <div class="dlg-row">
+      <button type="button" id="cfgCancel">Cancel</button>
+      <button type="button" class="b-match" id="cfgSave">Connect</button>
+    </div>
+  </dialog>
+
+  <script type="module">
+    const peers = [
+      { id:"mila", name:"Mila", lang:"RU", city:"Moscow", sample:"Привет! Как проходит день?" },
+      { id:"taras", name:"Taras", lang:"UK", city:"Kyiv", sample:"Привіт! Яку мову зараз вчиш?" },
+      { id:"lukas", name:"Lukas", lang:"DE", city:"Berlin", sample:"Hallo! Lust auf einen Sprach-Chat?" },
+      { id:"sofia", name:"Sofia", lang:"ES", city:"Madrid", sample:"¡Hola! ¿De dónde eres?" },
+      { id:"kenji", name:"Kenji", lang:"JA", city:"Osaka", sample:"こんにちは！最近何してる？" }
+    ];
+    const rooms = ["Global", "Language Exchange", "Random Match"];
+    const STORE = "idiaow_v2";
+    const CFG_STORE = "idiaow_sb_cfg";
+
+    let state = JSON.parse(localStorage.getItem(STORE) || "null") || {
+      room: "Global",
+      peerId: "mila",
+      lang: "EN",
+      chats: {
+        "Global": [{ who:"sys", sender:"Idiaow", text:"Welcome to Idiaow! Pick a room or tap Random Match." }],
+        "Language Exchange": [{ who:"sys", sender:"Idiaow", text:"Swap phrases in EN, ML, RU, UK, DE, or JA." }],
+        "Random Match": [{ who:"sys", sender:"Idiaow", text:"Tap Random Match to pair with someone new." }]
+      }
+    };
+    let sbCfg = JSON.parse(localStorage.getItem(CFG_STORE) || "null") || { url:"", key:"" };
+    let sbClient = null, sbChannel = null;
+
+    const save = () => localStorage.setItem(STORE, JSON.stringify(state));
+    const peersEl = document.getElementById("peers"), roomsEl = document.getElementById("rooms"), msgsEl = document.getElementById("msgs");
+    const myLang = document.getElementById("myLang"); myLang.value = state.lang;
+    myLang.onchange = () => { state.lang = myLang.value; save(); };
+
+    const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const currentPeer = () => peers.find(p => p.id === state.peerId) || peers[0];
+
+    function pushMsg(room, m) {
+      state.chats[room] = state.chats[room] || [];
+      state.chats[room].push(m);
+      if (state.chats[room].length > 120) state.chats[room].shift();
+      save();
+      renderMsgs();
+    }
+
+    function pickRandomMatch(isSkip = false) {
+      const pool = peers.filter(p => p.id !== state.peerId);
+      const next = pool[(Math.random() * pool.length) | 0] || peers[0];
+      state.peerId = next.id;
+      state.room = "Random Match";
+      save();
+      pushMsg("Random Match", {
+        who: "sys",
+        sender: "Idiaow",
+        text: `${isSkip ? "Skipped. " : ""}Matched with ${next.name} (${next.lang}, ${next.city})`
+      });
+      pushMsg("Random Match", { who:"them", sender:`${next.name} (${next.lang})`, text:next.sample });
+      render();
+    }
+
+    function renderMsgs() {
+      const list = state.chats[state.room] || [];
+      msgsEl.innerHTML = list.map(m =>
+        `<div class="msg ${m.who}"><div class="meta">${escapeHtml(m.sender)}</div>${escapeHtml(m.text)}</div>`
+      ).join("");
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+    }
+
+    function render() {
+      const p = currentPeer();
+      document.getElementById("matchStatus").innerHTML = `Match: <b>${p.name} (${p.lang})</b> · ${p.city}`;
+      peersEl.innerHTML = "";
+      peers.forEach(peer => {
+        const d = document.createElement("div");
+        d.className = "peer" + (peer.id === state.peerId ? " active" : "");
+        d.innerHTML = `<b>${peer.name}</b> <span style="color:#38bdf8;">${peer.lang}</span><small>${peer.city}</small>`;
+        d.onclick = () => { state.peerId = peer.id; save(); render(); };
+        peersEl.appendChild(d);
+      });
+      roomsEl.innerHTML = "";
+      rooms.forEach(r => {
+        const b = document.createElement("div");
+        b.className = "room" + (r === state.room ? " active" : "");
+        b.textContent = r;
+        b.onclick = () => { state.room = r; save(); render(); };
+        roomsEl.appendChild(b);
+      });
+      renderMsgs();
+    }
+
+    async function connectSupabase() {
+      const badge = document.getElementById("netBadge");
+      if (!sbCfg.url || !sbCfg.key) { sbClient = null; badge.textContent = "LOCAL"; return; }
+      try {
+        const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+        sbClient = createClient(sbCfg.url, sbCfg.key);
+        if (sbChannel) await sbClient.removeChannel(sbChannel);
+        const { data } = await sbClient.from("messages").select("*").eq("room", state.room).order("created_at", { ascending: true }).limit(40);
+        if (Array.isArray(data) && data.length) {
+          state.chats[state.room] = data.map(row => ({
+            who: row.sender?.startsWith("You ") ? "me" : "them",
+            sender: row.sender || "Peer",
+            text: row.text || ""
+          }));
+          save();
+        }
+        sbChannel = sbClient.channel("idiaow-live")
+          .on("postgres_changes", { event:"INSERT", schema:"public", table:"messages" }, payload => {
+            const row = payload.new;
+            if (!row || row.room !== state.room) return;
+            if (row.sender?.startsWith(`You (${state.lang})`)) return;
+            pushMsg(row.room, { who:"them", sender:row.sender || "Peer", text:row.text || "" });
+          })
+          .subscribe();
+        badge.textContent = "LIVE";
+        renderMsgs();
+      } catch (err) {
+        badge.textContent = "LOCAL";
+        pushMsg(state.room, { who:"sys", sender:"Idiaow", text:"Cloud connect failed; staying local." });
+      }
+    }
+
+    document.getElementById("matchBtn").onclick = () => pickRandomMatch(false);
+    document.getElementById("skipBtn").onclick = () => pickRandomMatch(true);
+
+    const dlg = document.getElementById("cfgDlg");
+    document.getElementById("cfgBtn").onclick = () => {
+      document.getElementById("sbUrl").value = sbCfg.url;
+      document.getElementById("sbKey").value = sbCfg.key;
+      dlg.showModal();
+    };
+    document.getElementById("cfgCancel").onclick = () => dlg.close();
+    document.getElementById("cfgSave").onclick = async () => {
+      sbCfg = {
+        url: document.getElementById("sbUrl").value.trim(),
+        key: document.getElementById("sbKey").value.trim()
+      };
+      localStorage.setItem(CFG_STORE, JSON.stringify(sbCfg));
+      dlg.close();
+      await connectSupabase();
+    };
+
+    document.getElementById("form").onsubmit = async e => {
+      e.preventDefault();
+      const inp = document.getElementById("input");
+      const txt = inp.value.trim(); if (!txt) return;
+      const sender = `You (${state.lang})`;
+      pushMsg(state.room, { who:"me", sender, text:txt });
+      inp.value = "";
+      if (sbClient) {
+        await sbClient.from("messages").insert({ room: state.room, sender, text: txt });
+      }
+    };
+
+    document.getElementById("clearBtn").onclick = () => {
+      localStorage.removeItem(STORE);
+      state.chats = { Global:[], "Language Exchange":[], "Random Match":[] };
+      render();
+    };
+
+    render();
+    connectSupabase();
+  </script>
+</body>
+</html>
